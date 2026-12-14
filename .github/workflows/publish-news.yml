@@ -1,0 +1,70 @@
+name: Publish News Story from Issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  publish-news:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'news-story') &&
+      (
+        github.event.issue.author_association == 'OWNER' ||
+        github.event.issue.author_association == 'MEMBER' ||
+        github.event.issue.author_association == 'COLLABORATOR'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Convert issue to Markdown news post
+        id: create_post
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node scripts/publish-from-issue.mjs
+
+      - name: Verify build succeeds
+        run: node scripts/build.mjs
+
+      - name: Commit and push news story
+        run: |
+          git config user.name "Everdon Fete Bot"
+          git config user.email "everdon-fete@users.noreply.github.com"
+          git add content/news assets/images/news
+          if git diff --cached --quiet; then
+            echo "No new changes to commit."
+            exit 0
+          fi
+          git commit -m "news: publish ${{ steps.create_post.outputs.title }}"
+          git push
+
+      - name: Comment and close issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const slug = `${{ steps.create_post.outputs.slug }}`;
+            const file = `${{ steps.create_post.outputs.file }}`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `Published news story to \`${file}\`!\n\nThe website is rebuilding now and will be live shortly at \`/${slug}/\` and in **Latest News**.`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed'
+            });

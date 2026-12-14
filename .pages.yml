@@ -1,0 +1,120 @@
+# Pages CMS configuration (https://app.pagescms.org — free visual editor for GitHub repos)
+# Sign in at app.pagescms.org using GitHub (which supports "Continue with Google" or
+# "Continue with Microsoft" — no extra password needed!) to edit News, Pages, Stalls,
+# Sponsors, and the Photo Gallery in a WordPress-style visual editor.
+
+media:
+  - name: news_images
+    label: News Photos
+    input: assets/images/news
+    output: /assets/images/news
+  - name: gallery_images
+    label: Gallery Photos
+    input: assets/images/gallery
+    output: /assets/images/gallery
+  - name: documents
+    label: PDF Documents (Programmes & Constitution)
+    input: assets/docs
+    output: /assets/docs
+
+content:
+  - name: news
+    label: News Stories
+    type: collection
+    path: content/news
+    filename: "{year}-{month}-{day}-{primary}.md"
+    view:
+      fields: [title, date, author]
+      primary: title
+      sort: [date]
+      default:
+        sort: date
+        order: desc
+    fields:
+      - name: title
+        label: Headline
+        type: string
+        required: true
+      - name: date
+        label: Publish Date
+        type: date
+        required: true
+      - name: author
+        label: Author
+        type: string
+        default: Everdon Fete Committee
+      - name: slug
+        label: URL Slug (optional)
+        type: string
+        description: Leave blank to auto-generate from the headline
+      - name: body
+        label: Story
+        type: rich-text
+        options:
+          media: news_images
+
+  - name: pages
+    label: Website Pages
+    type: collection
+    path: content/pages
+    view:
+      fields: [title]
+      primary: title
+    fields:
+      - name: title
+        label: Page Title
+        type: string
+        required: true
+      - name: description
+        label: Search Description (optional)
+        type: string
+      - name: body
+        label: Page Content
+        type: rich-text
+        options:
+          media: news_images
+
+  - name: site
+    label: Stalls, Sponsors & Gallery
+    type: file
+    path: content/site.json
+    fields:
+      - name: sponsorsIntro
+        label: Sponsors Intro Line
+        type: string
+      - name: sponsors
+        label: Sponsors List
+        type: string
+        list: true
+      - name: stallsIntro
+        label: Stalls & Activities Intro Line
+        type: string
+      - name: stallsLeft
+        label: Stalls & Activities (Left Column)
+        type: string
+        list: true
+      - name: stallsRight
+        label: Stalls & Activities (Right Column)
+        type: string
+        list: true
+      - name: gallery
+        label: Photo Gallery
+        type: object
+        list: true
+        fields:
+          - name: full
+            label: Photo
+            type: image
+            options:
+              media: gallery_images
+          - name: alt
+            label: Caption / Description
+            type: string
+      - name: contactEmail
+        label: Contact Email Address
+        type: string
+      - name: constitutionPdf
+        label: Constitution PDF
+        type: file
+        options:
+          media: documents

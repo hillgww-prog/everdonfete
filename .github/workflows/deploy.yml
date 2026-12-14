@@ -1,0 +1,62 @@
+name: Deploy Everdon Fete to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  # Refresh baked-in static HTML date each year right after August Bank Holiday
+  schedule:
+    - cron: "0 2 1 9 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build static site
+        env:
+          # Automatically use root "/" when CNAME custom domain is present,
+          # or "/<repo-name>" when previewing at <user>.github.io/<repo>/
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          if [ -f CNAME ]; then
+            BASE_PATH="" node scripts/build.mjs
+          else
+            BASE_PATH="$PAGES_BASE_PATH" node scripts/build.mjs
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,49 @@
+name: Publish a News Story
+description: Add a new news article to everdonfete.org (no coding required — authorised committee members only).
+title: "[News] "
+labels: ["news-story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill in the boxes below and click **Submit new issue**.
+        The website will automatically publish your news story and update the **Latest News** footer within about a minute.
+
+  - type: input
+    id: headline
+    attributes:
+      label: Story Headline
+      description: The title shown at the top of the news article.
+      placeholder: "e.g. Save the Date — August Bank Holiday Monday!"
+    validations:
+      required: true
+
+  - type: input
+    id: author
+    attributes:
+      label: Author Name
+      description: Name shown in "Posted on ... by [Author]".
+      value: "Everdon Fete Committee"
+    validations:
+      required: true
+
+  - type: input
+    id: date
+    attributes:
+      label: Publish Date (optional)
+      description: Leave blank to use today's date, or enter YYYY-MM-DD (e.g. 2027-04-15).
+      placeholder: "YYYY-MM-DD"
+    validations:
+      required: false
+
+  - type: textarea
+    id: story
+    attributes:
+      label: Story Content
+      description: Write your news story below. You can drag and drop photos straight into this box! Leave a blank line between paragraphs.
+      placeholder: |
+        Plans are underway for this year's Everdon Grand Fete!
+
+        We look forward to welcoming everyone to the Village Green at 2pm on August Bank Holiday Monday.
+    validations:
+      required: true
