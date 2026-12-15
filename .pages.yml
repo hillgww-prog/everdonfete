@@ -1,21 +1,26 @@
 # Pages CMS configuration (https://app.pagescms.org — free visual editor for GitHub repos)
-# Sign in at app.pagescms.org using GitHub (which supports "Continue with Google" or
-# "Continue with Microsoft" — no extra password needed!) to edit News, Pages, Stalls,
-# Sponsors, and the Photo Gallery in a WordPress-style visual editor.
+# Sign in at app.pagescms.org using GitHub (or invite editors by email under Collaborators)
+# to edit News, Pages, Stalls, Sponsors, and the Photo Gallery in a WordPress-style visual editor.
 
 media:
   - name: news_images
     label: News Photos
     input: assets/images/news
     output: /assets/images/news
+    categories: [image]
+    rename: safe
   - name: gallery_images
     label: Gallery Photos
     input: assets/images/gallery
     output: /assets/images/gallery
+    categories: [image]
+    rename: safe
   - name: documents
     label: PDF Documents (Programmes & Constitution)
     input: assets/docs
     output: /assets/docs
+    categories: [document]
+    rename: safe
 
 content:
   - name: news
@@ -47,6 +52,13 @@ content:
         label: URL Slug (optional)
         type: string
         description: Leave blank to auto-generate from the headline
+      - name: images
+        label: Photos (optional)
+        type: image
+        description: Upload or pick one or more photos to show with this news story
+        options:
+          media: news_images
+          multiple: true
       - name: body
         label: Story
         type: rich-text

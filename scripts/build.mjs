@@ -112,21 +112,53 @@ function slugify(str) {
 
 // --- Lightweight Frontmatter & Markdown parser ---
 
+function stripYamlQuotes(str) {
+	const v = String(str).trim();
+	if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+		return v.slice(1, -1);
+	}
+	return v;
+}
+
 function parseFrontmatter(raw) {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw);
 	if (!match) return { data: {}, body: raw.trim() };
 	const data = {};
-	for (const line of match[1].split(/\r?\n/)) {
-		const m = /^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(line.trim());
-		if (!m) continue;
-		let val = m[2].trim();
-		if (
-			(val.startsWith('"') && val.endsWith('"')) ||
-			(val.startsWith("'") && val.endsWith("'"))
-		) {
-			val = val.slice(1, -1);
+	const lines = match[1].split(/\r?\n/);
+	let currentListKey = null;
+
+	for (const rawLine of lines) {
+		// Multi-line YAML list item: "  - value"
+		const listItemMatch = /^\s+-\s+(.*)$/.exec(rawLine);
+		if (listItemMatch && currentListKey) {
+			const itemVal = stripYamlQuotes(listItemMatch[1]);
+			if (itemVal) data[currentListKey].push(itemVal);
+			continue;
 		}
-		data[m[1]] = val;
+
+		currentListKey = null;
+		const m = /^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(rawLine.trim());
+		if (!m) continue;
+		const key = m[1];
+		const rawVal = m[2].trim();
+
+		if (rawVal === "" || rawVal === "[]") {
+			// Could be followed by indented "- item" lines, or an empty list
+			data[key] = [];
+			currentListKey = rawVal === "" ? key : null;
+			continue;
+		}
+
+		// Inline YAML array: [a, b, c]
+		if (rawVal.startsWith("[") && rawVal.endsWith("]")) {
+			const inner = rawVal.slice(1, -1).trim();
+			data[key] = inner
+				? inner.split(",").map((s) => stripYamlQuotes(s)).filter(Boolean)
+				: [];
+			continue;
+		}
+
+		data[key] = stripYamlQuotes(rawVal);
 	}
 	return { data, body: match[2].trim() };
 }
@@ -248,6 +280,28 @@ const nextFete = getNextFeteDate();
 const nextFeteFull = `Monday August ${getOrdinal(nextFete.day)} ${nextFete.year}`;
 const nextFeteShort = `${getOrdinal(nextFete.day)} August ${nextFete.year}`;
 
+function renderPostImagesHtml(images, title, lightboxGroup) {
+	const list = Array.isArray(images)
+		? images.filter(Boolean)
+		: typeof images === "string" && images.trim()
+			? [images.trim()]
+			: [];
+	if (!list.length) return "";
+
+	if (list.length === 1) {
+		const resolved = escapeHtml(urlPath(list[0]));
+		return `\n\n<figure class="aligncenter"><a href="${resolved}" data-lightbox="${escapeHtml(lightboxGroup)}"><img src="${resolved}" alt="${escapeHtml(title)}" loading="lazy"></a></figure>`;
+	}
+
+	const items = list
+		.map((src, i) => {
+			const resolved = escapeHtml(urlPath(src));
+			return `  <a href="${resolved}" data-lightbox="${escapeHtml(lightboxGroup)}"><img src="${resolved}" alt="${escapeHtml(title)} photo ${i + 1}" loading="lazy"></a>`;
+		})
+		.join("\n");
+	return `\n\n<div class="post-gallery">\n${items}\n</div>`;
+}
+
 function loadNewsPosts() {
 	if (!fs.existsSync(NEWS_DIR)) return [];
 	const files = fs.readdirSync(NEWS_DIR).filter((f) => f.endsWith(".md"));
@@ -257,11 +311,14 @@ function loadNewsPosts() {
 		const raw = fs.readFileSync(path.join(NEWS_DIR, file), "utf-8");
 		const { data, body } = parseFrontmatter(raw);
 		const fileDateMatch = /^(\d{4}-\d{2}-\d{2})/.exec(file);
-		const date = data.date || (fileDateMatch ? fileDateMatch[1] : "2026-01-01");
-		const title = data.title || file.replace(/\.md$/, "");
-		const author = data.author || "Everdon Fete Committee";
-		const slug = data.slug || slugify(title);
-		const html = markdownToHtml(body, `post-${slug}`);
+		const date = (typeof data.date === "string" && data.date) || (fileDateMatch ? fileDateMatch[1] : "2026-01-01");
+		const title = (typeof data.title === "string" && data.title) || file.replace(/\.md$/, "");
+		const author = (typeof data.author === "string" && data.author) || "Everdon Fete Committee";
+		const slug = (typeof data.slug === "string" && data.slug) || slugify(title);
+		const lightboxGroup = `post-${slug}`;
+		const bodyHtml = markdownToHtml(body, lightboxGroup);
+		const imagesHtml = renderPostImagesHtml(data.images || data.image, title, lightboxGroup);
+		const html = bodyHtml + imagesHtml;
 
 		posts.push({
 			file,
